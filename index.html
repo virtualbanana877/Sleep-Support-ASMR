@@ -171,33 +171,80 @@
   function natureBase() { return 0.28 * (natureVol / 100); } // 自然音マスター: 50 -> 0.14
   var voiceAudio = null;
   var creditEl = document.getElementById('credit');
-  function speakShuffleWord() {
-    if (!shuffleOn || !running) return;
+  // 声の再生は、BGM（自然音）と同じ Web Audio の時計に予約して鳴らす。
+  // タイマーで都度鳴らす方式は、画面を消すとブラウザに止められやすいため。
+  // BGM と同じ土台に乗せると、画面オフでも声が続く。
+  var voiceGain = null, voiceBuffers = {}, voiceSources = [], voiceNextAt = 0, voiceSchedTimer = null;
+  function ensureAudio() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0;
+      masterGain.connect(audioCtx.destination);
+      voiceGain = audioCtx.createGain();
+      voiceGain.gain.value = voiceBase();
+      voiceGain.connect(audioCtx.destination);
+      // 再生中であることを保つための、ほぼ無音のキープアライブ音
+      var osc = audioCtx.createOscillator();
+      var og = audioCtx.createGain();
+      og.gain.value = 0.0006;
+      osc.frequency.value = 55;
+      osc.connect(og); og.connect(audioCtx.destination);
+      osc.start();
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  }
+  function loadVoiceBuffer(num) {
+    var key = voicePack + '/' + num;
+    if (voiceBuffers[key]) return voiceBuffers[key];
+    voiceBuffers[key] = fetch('voices/' + voicePack + '/' + num + '.wav')
+      .then(function (r) { if (!r.ok) throw new Error('fetch'); return r.arrayBuffer(); })
+      .then(function (ab) { return audioCtx.decodeAudioData(ab); })
+      .catch(function () { return null; });
+    return voiceBuffers[key];
+  }
+  function playFileFallback(item, word, gen) {
+    // Web Audio で読めなかったときだけ、従来の Audio 要素で鳴らす
+    var num = ('00' + item.file).slice(-3);
+    var audio = new Audio('voices/' + voicePack + '/' + num + '.wav');
+    voiceAudio = audio;
+    audio.volume = voiceBase() * fadeFactor;
+    var pr = audio.play();
+    if (pr && pr.catch) pr.catch(function (err) {
+      if (err && err.name === 'AbortError') return;
+      if (gen !== shuffleGen || !shuffleOn || !running) return;
+      speakByTTS(word);
+    });
+  }
+  function scheduleWordAt(t) {
     var item = nextShuffleWord();
     var word = item.pair;
+    var gen = shuffleGen;
+    var num = ('00' + item.file).slice(-3);
     shuffleWordEl.textContent = word[0];
-    if (voicePack !== 'browser') {
-      var num = ('00' + item.file).slice(-3);
-      if (voiceAudio) { try { voiceAudio.pause(); } catch (e) {} }
-      var gen = shuffleGen;
-      var audio = new Audio('voices/' + voicePack + '/' + num + '.wav');
-      voiceAudio = audio;
-      audio.volume = voiceBase() * fadeFactor;
-      var fellBack = false;
-      function fallback(err) {
-        // 止めた・切り替えた後の古い再生の失敗では、端末の読み上げに落とさない
-        if (fellBack) return;
-        if (err && err.name === 'AbortError') return; // pause による中断は失敗ではない
-        if (gen !== shuffleGen || voiceAudio !== audio || !shuffleOn || !running) return;
-        fellBack = true;
-        speakByTTS(word);
-      }
-      audio.addEventListener('error', function () { fallback(null); });
-      var pr = audio.play();
-      if (pr && pr.catch) pr.catch(fallback);
-      return;
+    loadVoiceBuffer(num).then(function (buf) {
+      if (gen !== shuffleGen || !running || !shuffleOn) return;
+      if (!buf) { playFileFallback(item, word, gen); return; }
+      var src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      src.connect(voiceGain);
+      src.onended = function () {
+        var i = voiceSources.indexOf(src);
+        if (i !== -1) voiceSources.splice(i, 1);
+      };
+      voiceSources.push(src);
+      try { src.start(Math.max(t, audioCtx.currentTime)); } catch (e) {}
+    });
+  }
+  function scheduleVoices() {
+    if (!running || !shuffleOn || !audioCtx) return;
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    var ahead = audioCtx.currentTime + 1.5;
+    if (voiceNextAt < audioCtx.currentTime) voiceNextAt = audioCtx.currentTime + 0.1;
+    while (voiceNextAt < ahead) {
+      scheduleWordAt(voiceNextAt);
+      voiceNextAt += 8 + Math.random() * 7; // 間隔は 8〜15 秒でゆらぐ
     }
-    speakByTTS(word);
   }
   function speakByTTS(word) {
     if (!shuffleOn || !running) return; // オフのときは絶対に鳴らさない
@@ -216,22 +263,18 @@
   }
   function startShuffle() {
     stopShuffle();
-    speakShuffleWord();
-    scheduleShuffle();
-  }
-  function scheduleShuffle() {
-    // 間隔は 8〜15 秒でゆらぐ（きっちり一定だと機械っぽくなるため）
-    var wait = 8000 + Math.random() * 7000;
-    shuffleTimer = setTimeout(function () {
-      if (!running || !shuffleOn) return;
-      speakShuffleWord();
-      scheduleShuffle();
-    }, wait);
+    ensureAudio();
+    voiceNextAt = 0;
+    voiceSchedTimer = setInterval(scheduleVoices, 500);
+    scheduleVoices();
   }
   function stopShuffle() {
     shuffleGen++;
+    if (voiceSchedTimer) { clearInterval(voiceSchedTimer); voiceSchedTimer = null; }
+    voiceSources.forEach(function (src) { try { src.stop(); } catch (e) {} });
+    voiceSources = [];
+    voiceNextAt = 0;
     if (voiceAudio) { try { voiceAudio.pause(); } catch (e) {} voiceAudio = null; }
-    if (shuffleTimer) { clearTimeout(shuffleTimer); clearInterval(shuffleTimer); shuffleTimer = null; }
     try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {}
     shuffleWordEl.textContent = '';
   }
@@ -363,13 +406,7 @@
     src.start();
   }
   function startSound() {
-    if (!audioCtx) {
-      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      masterGain = audioCtx.createGain();
-      masterGain.gain.value = 0;
-      masterGain.connect(audioCtx.destination);
-    }
-    audioCtx.resume();
+    ensureAudio();
     buildSound(soundKind);
     masterGain.gain.cancelScheduledValues(audioCtx.currentTime);
     masterGain.gain.setValueAtTime(masterGain.gain.value, audioCtx.currentTime);
@@ -412,6 +449,9 @@
       masterGain.gain.linearRampToValueAtTime(target, audioCtx.currentTime + 10);
     }
     if (voiceAudio) { try { voiceAudio.volume = voiceBase() * fadeFactor; } catch (e) {} }
+    if (voiceGain && audioCtx) {
+      voiceGain.gain.setTargetAtTime(voiceBase() * fadeFactor, audioCtx.currentTime, 1);
+    }
   }
 
   function finish() {
@@ -445,6 +485,7 @@
     startBtn.textContent = 'やめる';
     endAt = Date.now() + minutes * 60000;
     pokeUI();
+    ensureAudio();
     if (soundKind !== 'off') startSound();
     if (shuffleOn) startShuffle();
     breathe();
@@ -467,6 +508,7 @@
   document.getElementById('voiceVol').addEventListener('input', function (e) {
     voiceVol = parseInt(e.target.value, 10);
     if (voiceAudio) { try { voiceAudio.volume = voiceBase() * fadeFactor; } catch (err) {} }
+    if (voiceGain && audioCtx) voiceGain.gain.setTargetAtTime(voiceBase() * fadeFactor, audioCtx.currentTime, 0.2);
     saveSettings();
   });
   document.getElementById('natureVol').addEventListener('input', function (e) {
