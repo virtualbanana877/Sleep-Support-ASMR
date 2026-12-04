@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ねむる — 睡眠導入</title>
-<meta name="description" content="呼吸の円と、ささやく言葉で眠りを誘う小さなアプリ。ささやきシャッフル対応。">
+<meta name="description" content="呼吸の円と、ささやく言葉で眠りを誘う小さなアプリ。認知シャッフル対応。">
 <meta name="theme-color" content="#0c0a14">
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
@@ -14,7 +14,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ねむる">
 <meta property="og:title" content="ねむる — 睡眠導入">
-<meta property="og:description" content="呼吸の円と、ささやく言葉で眠りを誘う小さなアプリ。ささやきシャッフル対応。">
+<meta property="og:description" content="呼吸の円と、ささやく言葉で眠りを誘う小さなアプリ。認知シャッフル対応。">
 <meta property="og:url" content="https://sleep-support-asmr.vercel.app/">
 <meta property="og:image" content="https://sleep-support-asmr.vercel.app/ogp.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -22,96 +22,102 @@
 <meta name="twitter:description" content="呼吸の円と、ささやく言葉で眠りを誘う小さなアプリ。">
 <meta name="twitter:image" content="https://sleep-support-asmr.vercel.app/ogp.png">
 <style>
-  /* 暗く、まぶしくない配色だけにしておく */
+  /* 暗く、まぶしくない配色だけにしておく。1画面に収め、縦スクロールは出さない */
   :root { --dim: 1; }
   * { box-sizing: border-box; }
-  html, body { height: 100%; margin: 0; }
+  html, body { height: 100%; margin: 0; overflow: hidden; }
   body {
     background: #0c0a14;
     color: #cfc8e6;
     font-family: system-ui, -apple-system, "Hiragino Kaku Gothic ProN", sans-serif;
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
     text-align: center;
     opacity: var(--dim);
     transition: opacity 60s linear;
     -webkit-tap-highlight-color: transparent;
     user-select: none;
+    height: 100dvh;
   }
-  h1 { font-size: 15px; font-weight: 400; letter-spacing: .35em; margin: 0 0 8px; color: #8f86ad; }
-  /* 呼吸の円：4秒でふくらみ、6秒でしぼむ */
+  #main {
+    height: 100dvh;
+    display: flex; flex-direction: column; align-items: center;
+    padding: calc(10px + env(safe-area-inset-top)) 12px calc(10px + env(safe-area-inset-bottom));
+  }
+  h1 { font-size: 13px; font-weight: 400; letter-spacing: .35em; margin: 2px 0 0; color: #8f86ad; }
+  /* 鼓動する珠（呼吸の円）はステージの真ん中に固定：4秒でふくらみ、6秒でしぼむ */
+  #stage { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 0; }
   #circle {
-    width: 140px; height: 140px; border-radius: 50%;
+    width: 118px; height: 118px; border-radius: 50%;
     background: radial-gradient(circle, #3d3464 0%, #241f3d 70%);
-    margin: 32px auto;
     transition: transform 4s ease-in-out, opacity 4s ease-in-out;
     transform: scale(.72); opacity: .55;
   }
   #circle.out { transition-duration: 6s; transform: scale(.72); opacity: .55; }
   #circle.in  { transition-duration: 4s; transform: scale(1); opacity: .9; }
-  #phase { font-size: 22px; min-height: 32px; letter-spacing: .2em; }
-  #hint { font-size: 13px; color: #8f86ad; margin-top: 10px; line-height: 1.9; }
-  #remain { font-size: 13px; color: #8f86ad; margin-top: 28px; letter-spacing: .15em; }
-  #credit { font-size: 11px; color: #6f658f; margin-top: 10px; min-height: 16px; }
-  #shuffleWord { font-size: 26px; min-height: 38px; color: #6f658f; letter-spacing: .3em; margin-top: 14px; opacity: .75; }
-  .row { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; justify-content: center; }
+  #phase { font-size: 19px; min-height: 26px; letter-spacing: .2em; margin-top: 12px; }
+  #shuffleWord { font-size: 22px; min-height: 30px; color: #6f658f; letter-spacing: .3em; margin-top: 4px; opacity: .75; }
+  #hint { font-size: 11px; color: #8f86ad; margin-top: 2px; }
+  .controls { display: flex; flex-direction: column; align-items: center; gap: 7px; width: 100%; }
+  .row { display: flex; gap: 7px; flex-wrap: wrap; justify-content: center; align-items: center; }
   button {
     background: transparent; color: #cfc8e6;
     border: 1px solid #4a4266; border-radius: 999px;
-    padding: 12px 22px; font-size: 15px; cursor: pointer;
-    min-width: 76px;
+    padding: 7px 13px; font-size: 13px; cursor: pointer;
   }
   button.on { background: #3d3464; border-color: #6b5f94; }
-  .vol { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #8f86ad; }
-  .vol input[type="range"] { width: 110px; accent-color: #6b5f94; }
-  button.big { padding: 14px 34px; font-size: 16px; }
+  button.big { padding: 8px 18px; font-size: 13px; }
+  .vol { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #8f86ad; }
+  .vol input[type="range"] { width: 170px; accent-color: #6b5f94; }
+  #remain { font-size: 11px; color: #8f86ad; min-height: 14px; letter-spacing: .12em; }
+  #credit { font-size: 10px; color: #6f658f; min-height: 13px; }
   #goodnight { display: none; font-size: 20px; letter-spacing: .3em; }
   #goodnight.show { display: block; }
   .hidden { display: none !important; }
   /* 実行中は操作UIをゆっくり消す（円と呼吸表示だけ残す）。タップで一時的に戻る */
-  h1, #hint, .row, #credit, #remain { transition: opacity 1.2s ease; }
-  body.ui-hidden h1, body.ui-hidden #hint, body.ui-hidden .row,
-  body.ui-hidden #credit, body.ui-hidden #remain { opacity: 0; pointer-events: none; }
+  h1, #hint, .controls { transition: opacity 1.2s ease; }
+  body.ui-hidden h1, body.ui-hidden #hint, body.ui-hidden .controls { opacity: 0; pointer-events: none; }
 </style>
 </head>
 <body>
   <div id="main">
     <h1>ね む る</h1>
-    <div id="circle"></div>
-    <div id="phase">はじめるを押してね</div>
-    <div id="hint">すう 4秒 ・ はく 6秒<br>がんばらなくて大丈夫。円に合わせるだけでいいよ</div>
-    <div id="shuffleWord"></div>
-    <div class="row">
-      <button id="startBtn" class="big">はじめる</button>
+    <div id="stage">
+      <div id="circle"></div>
+      <div id="phase">はじめるを押してね</div>
+      <div id="shuffleWord"></div>
+      <div id="hint">すう 4秒 ・ はく 6秒</div>
     </div>
-    <div class="row" id="soundRow">
-      <button data-sound="off" class="on">音なし</button>
-      <button data-sound="rain">雨</button>
-      <button data-sound="waves">波</button>
-      <button data-sound="wind">風</button>
+    <div class="controls">
+      <div class="row" id="soundRow">
+        <button id="startBtn" class="big">はじめる</button>
+        <button data-sound="rain">雨</button>
+        <button data-sound="waves">波</button>
+        <button data-sound="wind">風</button>
+      </div>
+      <div class="row">
+        <label class="vol">自然音 <input type="range" id="natureVol" min="0" max="100" value="50"></label>
+      </div>
+      <div class="row" id="shuffleRow">
+        <button id="shuffleBtn">認知シャッフル：オフ</button>
+      </div>
+      <div class="row">
+        <label class="vol">声 <input type="range" id="voiceVol" min="0" max="100" value="50"></label>
+      </div>
+      <div class="row" id="voiceRow">
+        <button data-voice="sora" class="on">九州そら</button>
+        <button data-voice="metan">四国めたん 1</button>
+        <button data-voice="metan-hiso">四国めたん 2</button>
+        <button data-voice="zundamon">ずんだもん 1</button>
+        <button data-voice="zundamon-hiso">ずんだもん 2</button>
+        <button data-voice="ryusei">青山龍星</button>
+      </div>
+      <div class="row" id="timerRow">
+        <button data-min="10">10分</button>
+        <button data-min="20" class="on">20分</button>
+        <button data-min="30">30分</button>
+      </div>
+      <div id="remain"></div>
+      <div id="credit">音声：VOICEVOX:九州そら（ささやき）</div>
     </div>
-    <div class="row" id="shuffleRow">
-      <button id="shuffleBtn">ささやきシャッフル：オフ</button>
-    </div>
-    <div class="row" id="voiceRow">
-      <button data-voice="browser" class="on">端末の声</button>
-      <button data-voice="sora">九州そら</button>
-      <button data-voice="metan">四国めたん</button>
-      <button data-voice="metan-hiso">四国めたん（ヒソヒソ）</button>
-      <button data-voice="zundamon">ずんだもん</button>
-      <button data-voice="zundamon-hiso">ずんだもん（ヒソヒソ）</button>
-      <button data-voice="ryusei">青山龍星</button>
-    </div>
-    <div class="row" id="volRow">
-      <label class="vol">声 <input type="range" id="voiceVol" min="0" max="100" value="50"></label>
-      <label class="vol">自然音 <input type="range" id="natureVol" min="0" max="100" value="50"></label>
-    </div>
-    <div id="credit"></div>
-    <div class="row" id="timerRow">
-      <button data-min="10">10分</button>
-      <button data-min="20" class="on">20分</button>
-      <button data-min="30">30分</button>
-    </div>
-    <div id="remain"></div>
   </div>
   <div id="goodnight">おやすみ</div>
 
@@ -131,7 +137,7 @@
   var running = false, breathTimer = null, countTimer = null, endAt = 0;
   var fadeFactor = 1; // 終了が近づくと 1 -> 0 に下がる（声と自然音のフェードアウト用）
 
-  // ささやきシャッフル：関係のない言葉を10秒に1つ、小さくゆっくり読み上げる。
+  // 認知シャッフル：関係のない言葉を10秒に1つ、小さくゆっくり読み上げる。
   // ブラウザ内蔵の合成音声だけを使うので、音声ファイルは要らない。
   var shuffleOn = false, shuffleTimer = null, shuffleDeck = [];
   var shuffleWordEl = document.getElementById('shuffleWord');
@@ -151,15 +157,14 @@
   // 声パック：VOICEVOXで事前生成した音声ファイル (voices/<pack>/001.wav 〜 153.wav) を再生する。
   // ファイルが無い間は端末の読み上げに自動で戻る。クレジットは選択中の声に合わせて表示する。
   var VOICE_PACKS = {
-    browser:  { label: '端末の声', credit: '' },
-    sora:     { label: '九州そら（ささやき）', credit: '音声：VOICEVOX:九州そら' },
-    metan:    { label: '四国めたん（ささやき）', credit: '音声：VOICEVOX:四国めたん' },
-    zundamon: { label: 'ずんだもん（ささやき）', credit: '音声：VOICEVOX:ずんだもん' },
-    'metan-hiso': { label: '四国めたん（ヒソヒソ）', credit: '音声：VOICEVOX:四国めたん' },
-    'zundamon-hiso': { label: 'ずんだもん（ヒソヒソ）', credit: '音声：VOICEVOX:ずんだもん' },
-    ryusei:   { label: '青山龍星（囁き）', credit: '音声：VOICEVOX:青山龍星' }
+    sora:     { label: '九州そら（ささやき）', credit: '音声：VOICEVOX:九州そら（ささやき）' },
+    metan:    { label: '四国めたん（ささやき）', credit: '音声：VOICEVOX:四国めたん（ささやき）' },
+    zundamon: { label: 'ずんだもん（ささやき）', credit: '音声：VOICEVOX:ずんだもん（ささやき）' },
+    'metan-hiso': { label: '四国めたん（ヒソヒソ）', credit: '音声：VOICEVOX:四国めたん（ヒソヒソ）' },
+    'zundamon-hiso': { label: 'ずんだもん（ヒソヒソ）', credit: '音声：VOICEVOX:ずんだもん（ヒソヒソ）' },
+    ryusei:   { label: '青山龍星（囁き）', credit: '音声：VOICEVOX:青山龍星（囁き）' }
   };
-  var voicePack = 'browser';
+  var voicePack = 'sora';
   var voiceVol = 50, natureVol = 50; // スライダー 0-100。声の基準音量と自然音の基準音量を別々に持つ
   function voiceBase() { return voiceVol / 100; }        // ファイル再生: 50 -> 0.5
   function natureBase() { return 0.28 * (natureVol / 100); } // 自然音マスター: 50 -> 0.14
@@ -231,7 +236,7 @@
 
   shuffleBtn.addEventListener('click', function () {
     shuffleOn = !shuffleOn;
-    shuffleBtn.textContent = shuffleOn ? 'ささやきシャッフル：オン' : 'ささやきシャッフル：オフ';
+    shuffleBtn.textContent = shuffleOn ? '認知シャッフル：オン' : '認知シャッフル：オフ';
     shuffleBtn.classList.toggle('on', shuffleOn);
     saveSettings();
     if (shuffleOn) { if (running) startShuffle(); }
@@ -257,6 +262,7 @@
     var st = null;
     try { st = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null'); } catch (e) {}
     if (!st) return;
+    if (st.voice === 'browser') st.voice = 'sora';
     if (st.voice && VOICE_PACKS[st.voice]) {
       voicePack = st.voice;
       markOn('#voiceRow button', 'data-voice', voicePack);
@@ -264,7 +270,7 @@
     }
     if (typeof st.shuffle === 'boolean') {
       shuffleOn = st.shuffle;
-      shuffleBtn.textContent = shuffleOn ? 'ささやきシャッフル：オン' : 'ささやきシャッフル：オフ';
+      shuffleBtn.textContent = shuffleOn ? '認知シャッフル：オン' : '認知シャッフル：オフ';
       shuffleBtn.classList.toggle('on', shuffleOn);
     }
     if (st.minutes) {
@@ -435,11 +441,13 @@
     countTimer = setInterval(tick, 10000);
   });
 
-  document.querySelectorAll('#soundRow button').forEach(function (b) {
+  document.querySelectorAll('#soundRow button[data-sound]').forEach(function (b) {
     b.addEventListener('click', function () {
-      document.querySelectorAll('#soundRow button').forEach(function (x) { x.classList.remove('on'); });
-      b.classList.add('on');
-      soundKind = b.getAttribute('data-sound');
+      var kind = b.getAttribute('data-sound');
+      if (soundKind === kind) kind = 'off'; // 同じ音をもう一度押すと音なし
+      document.querySelectorAll('#soundRow button[data-sound]').forEach(function (x) { x.classList.remove('on'); });
+      if (kind !== 'off') b.classList.add('on');
+      soundKind = kind;
       saveSettings();
       if (running) { if (soundKind !== 'off') startSound(); else stopSound(); }
     });
