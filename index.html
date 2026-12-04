@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ねむる — 睡眠導入</title>
+<style>
+  /* 暗く、まぶしくない配色だけにしておく */
+  :root { --dim: 1; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: #0c0a14;
+    color: #cfc8e6;
+    font-family: system-ui, -apple-system, "Hiragino Kaku Gothic ProN", sans-serif;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center;
+    opacity: var(--dim);
+    transition: opacity 60s linear;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+  h1 { font-size: 15px; font-weight: 400; letter-spacing: .35em; margin: 0 0 8px; color: #8f86ad; }
+  /* 呼吸の円：4秒でふくらみ、6秒でしぼむ */
+  #circle {
+    width: 140px; height: 140px; border-radius: 50%;
+    background: radial-gradient(circle, #3d3464 0%, #241f3d 70%);
+    margin: 32px auto;
+    transition: transform 4s ease-in-out, opacity 4s ease-in-out;
+    transform: scale(.72); opacity: .55;
+  }
+  #circle.out { transition-duration: 6s; transform: scale(.72); opacity: .55; }
+  #circle.in  { transition-duration: 4s; transform: scale(1); opacity: .9; }
+  #phase { font-size: 22px; min-height: 32px; letter-spacing: .2em; }
+  #hint { font-size: 13px; color: #8f86ad; margin-top: 10px; line-height: 1.9; }
+  #remain { font-size: 13px; color: #8f86ad; margin-top: 28px; letter-spacing: .15em; }
+  #credit { font-size: 11px; color: #6f658f; margin-top: 10px; min-height: 16px; }
+  #shuffleWord { font-size: 26px; min-height: 38px; color: #6f658f; letter-spacing: .3em; margin-top: 14px; opacity: .75; }
+  .row { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; justify-content: center; }
+  button {
+    background: transparent; color: #cfc8e6;
+    border: 1px solid #4a4266; border-radius: 999px;
+    padding: 12px 22px; font-size: 15px; cursor: pointer;
+    min-width: 76px;
+  }
+  button.on { background: #3d3464; border-color: #6b5f94; }
+  button.big { padding: 14px 34px; font-size: 16px; }
+  #goodnight { display: none; font-size: 20px; letter-spacing: .3em; }
+  #goodnight.show { display: block; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+  <div id="main">
+    <h1>ね む る</h1>
+    <div id="circle"></div>
+    <div id="phase">はじめるを押してね</div>
+    <div id="hint">すう 4秒 ・ はく 6秒<br>がんばらなくて大丈夫。円に合わせるだけでいいよ</div>
+    <div id="shuffleWord"></div>
+    <div class="row">
+      <button id="startBtn" class="big">はじめる</button>
+    </div>
+    <div class="row" id="soundRow">
+      <button data-sound="off" class="on">音なし</button>
+      <button data-sound="rain">雨</button>
+      <button data-sound="waves">波</button>
+      <button data-sound="wind">風</button>
+    </div>
+    <div class="row" id="shuffleRow">
+      <button id="shuffleBtn">ささやきシャッフル：オフ</button>
+    </div>
+    <div class="row" id="voiceRow">
+      <button data-voice="browser" class="on">端末の声</button>
+      <button data-voice="sora">九州そら</button>
+      <button data-voice="metan">四国めたん</button>
+      <button data-voice="zundamon">ずんだもん</button>
+      <button data-voice="ryusei">青山龍星</button>
+    </div>
+    <div id="credit"></div>
+    <div class="row" id="timerRow">
+      <button data-min="10">10分</button>
+      <button data-min="20" class="on">20分</button>
+      <button data-min="30">30分</button>
+    </div>
+    <div id="remain"></div>
+  </div>
+  <div id="goodnight">おやすみ</div>
+
+<script>
+  // 設定はここだけ。数字を変えれば調整できる。
+  var IN_MS = 4000;    // 吸う時間
+  var OUT_MS = 6000;   // 吐く時間
+  var minutes = 20;    // タイマー（分）。ボタンで切替
+
+  var circle = document.getElementById('circle');
+  var phase = document.getElementById('phase');
+  var remainEl = document.getElementById('remain');
+  var startBtn = document.getElementById('startBtn');
+  var goodnight = document.getElementById('goodnight');
+  var main = document.getElementById('main');
+
+  var running = false, breathTimer = null, countTimer = null, endAt = 0;
+
+  // ささやきシャッフル：関係のない言葉を10秒に1つ、小さくゆっくり読み上げる。
+  // ブラウザ内蔵の合成音声だけを使うので、音声ファイルは要らない。
+  var shuffleOn = false, shuffleTimer = null, shuffleDeck = [];
+  var shuffleWordEl = document.getElementById('shuffleWord');
+  var shuffleBtn = document.getElementById('shuffleBtn');
+  var SHUFFLE_WORDS = [['傘','かさ'],['石','いし'],['雲','くも'],['本','ほん'],['鍵','かぎ'],['椅子','いす'],['窓','まど'],['森','もり'],['川','かわ'],['月','つき'],['星','ほし'],['葉','は'],['枝','えだ'],['雪','ゆき'],['砂','すな'],['貝','かい'],['船','ふね'],['橋','はし'],['灯','あかり'],['紙','かみ'],['糸','いと'],['針','はり'],['瓶','びん'],['皿','さら'],['杯','さかずき'],['机','つくえ'],['棚','たな'],['扉','とびら'],['庭','にわ'],['畑','はたけ'],['山','やま'],['谷','たに'],['丘','おか'],['海','うみ'],['湖','みずうみ'],['池','いけ'],['島','しま'],['港','みなと'],['駅','えき'],['道','みち'],['坂','さか'],['塔','とう'],['城','しろ'],['寺','てら'],['鐘','かね'],['鼓','つづみ'],['笛','ふえ'],['弦','つる'],['絵','え'],['筆','ふで'],['墨','すみ'],['硯','すずり'],['布','ぬの'],['綿','わた'],['絹','きぬ'],['糸巻','いとまき'],['釘','くぎ'],['金槌','かなづち'],['鋸','のこぎり'],['鍬','くわ'],['桶','おけ'],['樽','たる'],['籠','かご'],['網','あみ'],['帆','ほ'],['櫂','かい'],['舵','かじ'],['錨','いかり'],['灯台','とうだい'],['小屋','こや'],['倉','くら'],['塀','へい'],['垣','かき'],['井戸','いど'],['泉','いずみ'],['滝','たき'],['渓谷','けいこく'],['岬','みさき'],['浜','はま'],['砂丘','さきゅう'],['草原','そうげん'],['花壇','かだん'],['苗','なえ'],['種','たね'],['実','み'],['根','ね'],['幹','みき'],['苔','こけ'],['蕨','わらび'],['竹','たけ'],['松','まつ'],['杉','すぎ'],['桜','さくら'],['梅','うめ'],['桃','もも'],['梨','なし'],['柿','かき'],['栗','くり'],['胡桃','くるみ'],['豆','まめ'],['米','こめ'],['麦','むぎ'],['塩','しお'],['砂糖','さとう'],['茶','ちゃ'],['湯','ゆ'],['水','みず'],['氷','こおり'],['霜','しも'],['霧','きり'],['虹','にじ'],['雷','かみなり'],['雫','しずく'],['泡','あわ'],['影','かげ'],['光','ひかり'],['風鈴','ふうりん'],['凧','たこ'],['独楽','こま'],['鞠','まり'],['羽子板','はごいた'],['将棋','しょうぎ'],['碁石','ごいし'],['かるた','かるた'],['手紙','てがみ'],['封筒','ふうとう'],['切手','きって'],['地図','ちず'],['羅針盤','らしんばん'],['望遠鏡','ぼうえんきょう'],['顕微鏡','けんびきょう'],['時計','とけい'],['砂時計','すなどけい'],['鏡','かがみ'],['櫛','くし'],['簪','かんざし'],['帯','おび'],['着物','きもの'],['草履','ぞうり'],['下駄','げた'],['提灯','ちょうちん'],['行灯','あんどん'],['屏風','びょうぶ'],['畳','たたみ'],['襖','ふすま'],['障子','しょうじ'],['縁側','えんがわ'],['天井','てんじょう'],['柱','はしら'],['梁','はり'],['屋根','やね'],['瓦','かわら'],['煙突','えんとつ']]; // [表示, 読み] 読みは音読み・訓読みの誤読を防ぐため、ひらがなで固定する
+  function nextShuffleWord() {
+    if (!shuffleDeck.length) {
+      shuffleDeck = SHUFFLE_WORDS.map(function (_, idx) { return idx; });
+      for (var i = shuffleDeck.length - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1));
+        var t = shuffleDeck[i]; shuffleDeck[i] = shuffleDeck[j]; shuffleDeck[j] = t;
+      }
+    }
+    var idx = shuffleDeck.pop();
+    return { pair: SHUFFLE_WORDS[idx], file: idx + 1 }; // file = 001.wav から連番
+  }
+  // 声パック：VOICEVOXで事前生成した音声ファイル (voices/<pack>/001.wav 〜 153.wav) を再生する。
+  // ファイルが無い間は端末の読み上げに自動で戻る。クレジットは選択中の声に合わせて表示する。
+  var VOICE_PACKS = {
+    browser:  { label: '端末の声', credit: '' },
+    sora:     { label: '九州そら（ささやき）', credit: '音声：VOICEVOX:九州そら' },
+    metan:    { label: '四国めたん（ささやき）', credit: '音声：VOICEVOX:四国めたん' },
+    zundamon: { label: 'ずんだもん（ささやき）', credit: '音声：VOICEVOX:ずんだもん' },
+    ryusei:   { label: '青山龍星（囁き）', credit: '音声：VOICEVOX:青山龍星' }
+  };
+  var voicePack = 'browser';
+  var voiceAudio = null;
+  var creditEl = document.getElementById('credit');
+  function speakShuffleWord() {
+    if (!shuffleOn || !running) return;
+    var item = nextShuffleWord();
+    var word = item.pair;
+    shuffleWordEl.textContent = word[0];
+    if (voicePack !== 'browser') {
+      var num = ('00' + item.file).slice(-3);
+      if (voiceAudio) { try { voiceAudio.pause(); } catch (e) {} }
+      voiceAudio = new Audio('voices/' + voicePack + '/' + num + '.wav');
+      voiceAudio.volume = 0.5;
+      var fellBack = false;
+      voiceAudio.addEventListener('error', function () {
+        if (!fellBack) { fellBack = true; speakByTTS(word); }
+      });
+      var pr = voiceAudio.play();
+      if (pr && pr.catch) pr.catch(function () { if (!fellBack) { fellBack = true; speakByTTS(word); } });
+      return;
+    }
+    speakByTTS(word);
+  }
+  function speakByTTS(word) {
+    if (!('speechSynthesis' in window)) return;
+    try { window.speechSynthesis.cancel(); } catch (e) {}
+    var u = new SpeechSynthesisUtterance(word[1]); // 表示は漢字、読み上げはひらがな固定
+    u.lang = 'ja-JP';
+    u.rate = 0.7;   // ゆっくり
+    u.pitch = 0.8;  // 少し低め
+    u.volume = 0.35; // かなり小さめ（ウィスパー寄りの近似）
+    var voices = window.speechSynthesis.getVoices();
+    for (var i = 0; i < voices.length; i++) {
+      if (voices[i].lang && voices[i].lang.indexOf('ja') === 0) { u.voice = voices[i]; break; }
+    }
+    window.speechSynthesis.speak(u);
+  }
+  function startShuffle() {
+    if (!('speechSynthesis' in window)) return;
+    stopShuffle();
+    speakShuffleWord();
+    shuffleTimer = setInterval(speakShuffleWord, 10000); // 10秒に1つ
+  }
+  function stopShuffle() {
+    if (voiceAudio) { try { voiceAudio.pause(); } catch (e) {} voiceAudio = null; }
+    if (shuffleTimer) { clearInterval(shuffleTimer); shuffleTimer = null; }
+    try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {}
+    shuffleWordEl.textContent = '';
+  }
+  if (!('speechSynthesis' in window)) {
+    shuffleBtn.disabled = true;
+    shuffleBtn.textContent = 'ささやきシャッフル：この端末では使えません';
+  }
+  document.querySelectorAll('#voiceRow button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('#voiceRow button').forEach(function (x) { x.classList.remove('on'); });
+      b.classList.add('on');
+      voicePack = b.getAttribute('data-voice');
+      creditEl.textContent = VOICE_PACKS[voicePack].credit;
+    });
+  });
+
+  shuffleBtn.addEventListener('click', function () {
+    shuffleOn = !shuffleOn;
+    shuffleBtn.textContent = shuffleOn ? 'ささやきシャッフル：オン' : 'ささやきシャッフル：オフ';
+    shuffleBtn.classList.toggle('on', shuffleOn);
+    if (shuffleOn) { if (running) startShuffle(); }
+    else stopShuffle();
+  });
+
+  // 音：全部その場で合成する「なんちゃって自然音」。録音ファイルは使わないので著作権フリー。
+  // ノイズ（サーっという音のもと）をフィルターとゆっくりした揺らぎで加工して、雨・波・風らしくする。
+  var audioCtx = null, masterGain = null, soundNodes = [], soundKind = 'off';
+
+  function makeNoiseSource() {
+    var len = audioCtx.sampleRate * 2;
+    var buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+    var d = buf.getChannelData(0);
+    for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    var src = audioCtx.createBufferSource();
+    src.buffer = buf; src.loop = true;
+    return src;
+  }
+  function lfo(freq, amount, target) {
+    var o = audioCtx.createOscillator();
+    o.type = 'sine'; o.frequency.value = freq;
+    var g = audioCtx.createGain(); g.gain.value = amount;
+    o.connect(g); g.connect(target); o.start();
+    soundNodes.push(o);
+    return o;
+  }
+  function buildSound(kind) {
+    // 前の音の部品を止めて捨てる
+    soundNodes.forEach(function (n) { try { n.stop(); } catch (e) {} try { n.disconnect(); } catch (e) {} });
+    soundNodes = [];
+    if (kind === 'off') return;
+    var src = makeNoiseSource();
+    var filter = audioCtx.createBiquadFilter();
+    var g = audioCtx.createGain();
+    src.connect(filter); filter.connect(g); g.connect(masterGain);
+    soundNodes.push(src);
+    if (kind === 'rain') {
+      filter.type = 'lowpass'; filter.frequency.value = 1300; filter.Q.value = 0.4;
+      g.gain.value = 0.5;
+      lfo(0.13, 0.06, g.gain); // 音量がほんの少しうねる
+    } else if (kind === 'waves') {
+      filter.type = 'lowpass'; filter.frequency.value = 600; filter.Q.value = 0.6;
+      g.gain.value = 0.45;
+      lfo(0.08, 220, filter.frequency); // 波が寄せて引くように、こもり具合がゆっくり変わる
+      lfo(0.08, 0.16, g.gain);
+    } else if (kind === 'wind') {
+      filter.type = 'bandpass'; filter.frequency.value = 480; filter.Q.value = 0.8;
+      g.gain.value = 0.35;
+      lfo(0.05, 180, filter.frequency); // 風の通り抜ける高さがゆっくり変わる
+      lfo(0.07, 0.08, g.gain);
+    }
+    src.start();
+  }
+  function startSound() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0;
+      masterGain.connect(audioCtx.destination);
+    }
+    audioCtx.resume();
+    buildSound(soundKind);
+    masterGain.gain.cancelScheduledValues(audioCtx.currentTime);
+    masterGain.gain.setValueAtTime(masterGain.gain.value, audioCtx.currentTime);
+    masterGain.gain.linearRampToValueAtTime(0.14, audioCtx.currentTime + 5);
+  }
+  function stopSound() {
+    if (masterGain && audioCtx) {
+      masterGain.gain.cancelScheduledValues(audioCtx.currentTime);
+      masterGain.gain.setValueAtTime(masterGain.gain.value, audioCtx.currentTime);
+      masterGain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 2);
+    }
+  }
+
+  function breathe() {
+    if (!running) return;
+    circle.className = 'in'; phase.textContent = 'すって';
+    breathTimer = setTimeout(function () {
+      if (!running) return;
+      circle.className = 'out'; phase.textContent = 'はいて';
+      breathTimer = setTimeout(breathe, OUT_MS);
+    }, IN_MS);
+  }
+
+  function tick() {
+    var left = endAt - Date.now();
+    if (left <= 0) { finish(); return; }
+    var m = Math.ceil(left / 60000);
+    remainEl.textContent = 'あと ' + m + ' 分で画面が暗くなります';
+    // 残り時間に合わせて、ゆっくり画面を暗くする
+    var total = minutes * 60000;
+    var done = 1 - left / total;
+    document.documentElement.style.setProperty('--dim', String(1 - done * 0.75));
+  }
+
+  function finish() {
+    running = false;
+    clearTimeout(breathTimer); clearInterval(countTimer);
+    stopShuffle();
+    stopSound();
+    main.classList.add('hidden');
+    goodnight.classList.add('show');
+    document.documentElement.style.setProperty('--dim', '0.25');
+  }
+
+  startBtn.addEventListener('click', function () {
+    if (running) { // もう一度押すと止まる
+      running = false;
+      clearTimeout(breathTimer); clearInterval(countTimer);
+      stopShuffle();
+      stopSound();
+      startBtn.textContent = 'はじめる';
+      phase.textContent = 'はじめるを押してね';
+      remainEl.textContent = '';
+      document.documentElement.style.setProperty('--dim', '1');
+      return;
+    }
+    running = true;
+    startBtn.textContent = 'やめる';
+    endAt = Date.now() + minutes * 60000;
+    if (soundKind !== 'off') startSound();
+    if (shuffleOn) startShuffle();
+    breathe();
+    tick();
+    countTimer = setInterval(tick, 10000);
+  });
+
+  document.querySelectorAll('#soundRow button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('#soundRow button').forEach(function (x) { x.classList.remove('on'); });
+      b.classList.add('on');
+      soundKind = b.getAttribute('data-sound');
+      if (running) { if (soundKind !== 'off') startSound(); else stopSound(); }
+    });
+  });
+
+  document.querySelectorAll('#timerRow button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (running) return; // 動いている間は変えられない
+      document.querySelectorAll('#timerRow button').forEach(function (x) { x.classList.remove('on'); });
+      b.classList.add('on');
+      minutes = parseInt(b.getAttribute('data-min'), 10);
+    });
+  });
+</script>
+</body>
+</html>

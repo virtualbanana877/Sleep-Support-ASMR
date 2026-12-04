@@ -1,0 +1,767 @@
+[
+ {
+  "display": "傘",
+  "reading": "かさ",
+  "file": "001"
+ },
+ {
+  "display": "石",
+  "reading": "いし",
+  "file": "002"
+ },
+ {
+  "display": "雲",
+  "reading": "くも",
+  "file": "003"
+ },
+ {
+  "display": "本",
+  "reading": "ほん",
+  "file": "004"
+ },
+ {
+  "display": "鍵",
+  "reading": "かぎ",
+  "file": "005"
+ },
+ {
+  "display": "椅子",
+  "reading": "いす",
+  "file": "006"
+ },
+ {
+  "display": "窓",
+  "reading": "まど",
+  "file": "007"
+ },
+ {
+  "display": "森",
+  "reading": "もり",
+  "file": "008"
+ },
+ {
+  "display": "川",
+  "reading": "かわ",
+  "file": "009"
+ },
+ {
+  "display": "月",
+  "reading": "つき",
+  "file": "010"
+ },
+ {
+  "display": "星",
+  "reading": "ほし",
+  "file": "011"
+ },
+ {
+  "display": "葉",
+  "reading": "は",
+  "file": "012"
+ },
+ {
+  "display": "枝",
+  "reading": "えだ",
+  "file": "013"
+ },
+ {
+  "display": "雪",
+  "reading": "ゆき",
+  "file": "014"
+ },
+ {
+  "display": "砂",
+  "reading": "すな",
+  "file": "015"
+ },
+ {
+  "display": "貝",
+  "reading": "かい",
+  "file": "016"
+ },
+ {
+  "display": "船",
+  "reading": "ふね",
+  "file": "017"
+ },
+ {
+  "display": "橋",
+  "reading": "はし",
+  "file": "018"
+ },
+ {
+  "display": "灯",
+  "reading": "あかり",
+  "file": "019"
+ },
+ {
+  "display": "紙",
+  "reading": "かみ",
+  "file": "020"
+ },
+ {
+  "display": "糸",
+  "reading": "いと",
+  "file": "021"
+ },
+ {
+  "display": "針",
+  "reading": "はり",
+  "file": "022"
+ },
+ {
+  "display": "瓶",
+  "reading": "びん",
+  "file": "023"
+ },
+ {
+  "display": "皿",
+  "reading": "さら",
+  "file": "024"
+ },
+ {
+  "display": "杯",
+  "reading": "さかずき",
+  "file": "025"
+ },
+ {
+  "display": "机",
+  "reading": "つくえ",
+  "file": "026"
+ },
+ {
+  "display": "棚",
+  "reading": "たな",
+  "file": "027"
+ },
+ {
+  "display": "扉",
+  "reading": "とびら",
+  "file": "028"
+ },
+ {
+  "display": "庭",
+  "reading": "にわ",
+  "file": "029"
+ },
+ {
+  "display": "畑",
+  "reading": "はたけ",
+  "file": "030"
+ },
+ {
+  "display": "山",
+  "reading": "やま",
+  "file": "031"
+ },
+ {
+  "display": "谷",
+  "reading": "たに",
+  "file": "032"
+ },
+ {
+  "display": "丘",
+  "reading": "おか",
+  "file": "033"
+ },
+ {
+  "display": "海",
+  "reading": "うみ",
+  "file": "034"
+ },
+ {
+  "display": "湖",
+  "reading": "みずうみ",
+  "file": "035"
+ },
+ {
+  "display": "池",
+  "reading": "いけ",
+  "file": "036"
+ },
+ {
+  "display": "島",
+  "reading": "しま",
+  "file": "037"
+ },
+ {
+  "display": "港",
+  "reading": "みなと",
+  "file": "038"
+ },
+ {
+  "display": "駅",
+  "reading": "えき",
+  "file": "039"
+ },
+ {
+  "display": "道",
+  "reading": "みち",
+  "file": "040"
+ },
+ {
+  "display": "坂",
+  "reading": "さか",
+  "file": "041"
+ },
+ {
+  "display": "塔",
+  "reading": "とう",
+  "file": "042"
+ },
+ {
+  "display": "城",
+  "reading": "しろ",
+  "file": "043"
+ },
+ {
+  "display": "寺",
+  "reading": "てら",
+  "file": "044"
+ },
+ {
+  "display": "鐘",
+  "reading": "かね",
+  "file": "045"
+ },
+ {
+  "display": "鼓",
+  "reading": "つづみ",
+  "file": "046"
+ },
+ {
+  "display": "笛",
+  "reading": "ふえ",
+  "file": "047"
+ },
+ {
+  "display": "弦",
+  "reading": "つる",
+  "file": "048"
+ },
+ {
+  "display": "絵",
+  "reading": "え",
+  "file": "049"
+ },
+ {
+  "display": "筆",
+  "reading": "ふで",
+  "file": "050"
+ },
+ {
+  "display": "墨",
+  "reading": "すみ",
+  "file": "051"
+ },
+ {
+  "display": "硯",
+  "reading": "すずり",
+  "file": "052"
+ },
+ {
+  "display": "布",
+  "reading": "ぬの",
+  "file": "053"
+ },
+ {
+  "display": "綿",
+  "reading": "わた",
+  "file": "054"
+ },
+ {
+  "display": "絹",
+  "reading": "きぬ",
+  "file": "055"
+ },
+ {
+  "display": "糸巻",
+  "reading": "いとまき",
+  "file": "056"
+ },
+ {
+  "display": "釘",
+  "reading": "くぎ",
+  "file": "057"
+ },
+ {
+  "display": "金槌",
+  "reading": "かなづち",
+  "file": "058"
+ },
+ {
+  "display": "鋸",
+  "reading": "のこぎり",
+  "file": "059"
+ },
+ {
+  "display": "鍬",
+  "reading": "くわ",
+  "file": "060"
+ },
+ {
+  "display": "桶",
+  "reading": "おけ",
+  "file": "061"
+ },
+ {
+  "display": "樽",
+  "reading": "たる",
+  "file": "062"
+ },
+ {
+  "display": "籠",
+  "reading": "かご",
+  "file": "063"
+ },
+ {
+  "display": "網",
+  "reading": "あみ",
+  "file": "064"
+ },
+ {
+  "display": "帆",
+  "reading": "ほ",
+  "file": "065"
+ },
+ {
+  "display": "櫂",
+  "reading": "かい",
+  "file": "066"
+ },
+ {
+  "display": "舵",
+  "reading": "かじ",
+  "file": "067"
+ },
+ {
+  "display": "錨",
+  "reading": "いかり",
+  "file": "068"
+ },
+ {
+  "display": "灯台",
+  "reading": "とうだい",
+  "file": "069"
+ },
+ {
+  "display": "小屋",
+  "reading": "こや",
+  "file": "070"
+ },
+ {
+  "display": "倉",
+  "reading": "くら",
+  "file": "071"
+ },
+ {
+  "display": "塀",
+  "reading": "へい",
+  "file": "072"
+ },
+ {
+  "display": "垣",
+  "reading": "かき",
+  "file": "073"
+ },
+ {
+  "display": "井戸",
+  "reading": "いど",
+  "file": "074"
+ },
+ {
+  "display": "泉",
+  "reading": "いずみ",
+  "file": "075"
+ },
+ {
+  "display": "滝",
+  "reading": "たき",
+  "file": "076"
+ },
+ {
+  "display": "渓谷",
+  "reading": "けいこく",
+  "file": "077"
+ },
+ {
+  "display": "岬",
+  "reading": "みさき",
+  "file": "078"
+ },
+ {
+  "display": "浜",
+  "reading": "はま",
+  "file": "079"
+ },
+ {
+  "display": "砂丘",
+  "reading": "さきゅう",
+  "file": "080"
+ },
+ {
+  "display": "草原",
+  "reading": "そうげん",
+  "file": "081"
+ },
+ {
+  "display": "花壇",
+  "reading": "かだん",
+  "file": "082"
+ },
+ {
+  "display": "苗",
+  "reading": "なえ",
+  "file": "083"
+ },
+ {
+  "display": "種",
+  "reading": "たね",
+  "file": "084"
+ },
+ {
+  "display": "実",
+  "reading": "み",
+  "file": "085"
+ },
+ {
+  "display": "根",
+  "reading": "ね",
+  "file": "086"
+ },
+ {
+  "display": "幹",
+  "reading": "みき",
+  "file": "087"
+ },
+ {
+  "display": "苔",
+  "reading": "こけ",
+  "file": "088"
+ },
+ {
+  "display": "蕨",
+  "reading": "わらび",
+  "file": "089"
+ },
+ {
+  "display": "竹",
+  "reading": "たけ",
+  "file": "090"
+ },
+ {
+  "display": "松",
+  "reading": "まつ",
+  "file": "091"
+ },
+ {
+  "display": "杉",
+  "reading": "すぎ",
+  "file": "092"
+ },
+ {
+  "display": "桜",
+  "reading": "さくら",
+  "file": "093"
+ },
+ {
+  "display": "梅",
+  "reading": "うめ",
+  "file": "094"
+ },
+ {
+  "display": "桃",
+  "reading": "もも",
+  "file": "095"
+ },
+ {
+  "display": "梨",
+  "reading": "なし",
+  "file": "096"
+ },
+ {
+  "display": "柿",
+  "reading": "かき",
+  "file": "097"
+ },
+ {
+  "display": "栗",
+  "reading": "くり",
+  "file": "098"
+ },
+ {
+  "display": "胡桃",
+  "reading": "くるみ",
+  "file": "099"
+ },
+ {
+  "display": "豆",
+  "reading": "まめ",
+  "file": "100"
+ },
+ {
+  "display": "米",
+  "reading": "こめ",
+  "file": "101"
+ },
+ {
+  "display": "麦",
+  "reading": "むぎ",
+  "file": "102"
+ },
+ {
+  "display": "塩",
+  "reading": "しお",
+  "file": "103"
+ },
+ {
+  "display": "砂糖",
+  "reading": "さとう",
+  "file": "104"
+ },
+ {
+  "display": "茶",
+  "reading": "ちゃ",
+  "file": "105"
+ },
+ {
+  "display": "湯",
+  "reading": "ゆ",
+  "file": "106"
+ },
+ {
+  "display": "水",
+  "reading": "みず",
+  "file": "107"
+ },
+ {
+  "display": "氷",
+  "reading": "こおり",
+  "file": "108"
+ },
+ {
+  "display": "霜",
+  "reading": "しも",
+  "file": "109"
+ },
+ {
+  "display": "霧",
+  "reading": "きり",
+  "file": "110"
+ },
+ {
+  "display": "虹",
+  "reading": "にじ",
+  "file": "111"
+ },
+ {
+  "display": "雷",
+  "reading": "かみなり",
+  "file": "112"
+ },
+ {
+  "display": "雫",
+  "reading": "しずく",
+  "file": "113"
+ },
+ {
+  "display": "泡",
+  "reading": "あわ",
+  "file": "114"
+ },
+ {
+  "display": "影",
+  "reading": "かげ",
+  "file": "115"
+ },
+ {
+  "display": "光",
+  "reading": "ひかり",
+  "file": "116"
+ },
+ {
+  "display": "風鈴",
+  "reading": "ふうりん",
+  "file": "117"
+ },
+ {
+  "display": "凧",
+  "reading": "たこ",
+  "file": "118"
+ },
+ {
+  "display": "独楽",
+  "reading": "こま",
+  "file": "119"
+ },
+ {
+  "display": "鞠",
+  "reading": "まり",
+  "file": "120"
+ },
+ {
+  "display": "羽子板",
+  "reading": "はごいた",
+  "file": "121"
+ },
+ {
+  "display": "将棋",
+  "reading": "しょうぎ",
+  "file": "122"
+ },
+ {
+  "display": "碁石",
+  "reading": "ごいし",
+  "file": "123"
+ },
+ {
+  "display": "かるた",
+  "reading": "かるた",
+  "file": "124"
+ },
+ {
+  "display": "手紙",
+  "reading": "てがみ",
+  "file": "125"
+ },
+ {
+  "display": "封筒",
+  "reading": "ふうとう",
+  "file": "126"
+ },
+ {
+  "display": "切手",
+  "reading": "きって",
+  "file": "127"
+ },
+ {
+  "display": "地図",
+  "reading": "ちず",
+  "file": "128"
+ },
+ {
+  "display": "羅針盤",
+  "reading": "らしんばん",
+  "file": "129"
+ },
+ {
+  "display": "望遠鏡",
+  "reading": "ぼうえんきょう",
+  "file": "130"
+ },
+ {
+  "display": "顕微鏡",
+  "reading": "けんびきょう",
+  "file": "131"
+ },
+ {
+  "display": "時計",
+  "reading": "とけい",
+  "file": "132"
+ },
+ {
+  "display": "砂時計",
+  "reading": "すなどけい",
+  "file": "133"
+ },
+ {
+  "display": "鏡",
+  "reading": "かがみ",
+  "file": "134"
+ },
+ {
+  "display": "櫛",
+  "reading": "くし",
+  "file": "135"
+ },
+ {
+  "display": "簪",
+  "reading": "かんざし",
+  "file": "136"
+ },
+ {
+  "display": "帯",
+  "reading": "おび",
+  "file": "137"
+ },
+ {
+  "display": "着物",
+  "reading": "きもの",
+  "file": "138"
+ },
+ {
+  "display": "草履",
+  "reading": "ぞうり",
+  "file": "139"
+ },
+ {
+  "display": "下駄",
+  "reading": "げた",
+  "file": "140"
+ },
+ {
+  "display": "提灯",
+  "reading": "ちょうちん",
+  "file": "141"
+ },
+ {
+  "display": "行灯",
+  "reading": "あんどん",
+  "file": "142"
+ },
+ {
+  "display": "屏風",
+  "reading": "びょうぶ",
+  "file": "143"
+ },
+ {
+  "display": "畳",
+  "reading": "たたみ",
+  "file": "144"
+ },
+ {
+  "display": "襖",
+  "reading": "ふすま",
+  "file": "145"
+ },
+ {
+  "display": "障子",
+  "reading": "しょうじ",
+  "file": "146"
+ },
+ {
+  "display": "縁側",
+  "reading": "えんがわ",
+  "file": "147"
+ },
+ {
+  "display": "天井",
+  "reading": "てんじょう",
+  "file": "148"
+ },
+ {
+  "display": "柱",
+  "reading": "はしら",
+  "file": "149"
+ },
+ {
+  "display": "梁",
+  "reading": "はり",
+  "file": "150"
+ },
+ {
+  "display": "屋根",
+  "reading": "やね",
+  "file": "151"
+ },
+ {
+  "display": "瓦",
+  "reading": "かわら",
+  "file": "152"
+ },
+ {
+  "display": "煙突",
+  "reading": "えんとつ",
+  "file": "153"
+ }
+]
