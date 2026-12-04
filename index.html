@@ -165,6 +165,7 @@
     ryusei:   { label: '青山龍星（囁き）', credit: '音声：VOICEVOX:青山龍星（囁き）' }
   };
   var voicePack = 'sora';
+  var shuffleGen = 0; // オンオフのたびに増える。古い再生の失敗通知を無効化するため
   var voiceVol = 50, natureVol = 50; // スライダー 0-100。声の基準音量と自然音の基準音量を別々に持つ
   function voiceBase() { return voiceVol / 100; }        // ファイル再生: 50 -> 0.5
   function natureBase() { return 0.28 * (natureVol / 100); } // 自然音マスター: 50 -> 0.14
@@ -178,19 +179,28 @@
     if (voicePack !== 'browser') {
       var num = ('00' + item.file).slice(-3);
       if (voiceAudio) { try { voiceAudio.pause(); } catch (e) {} }
-      voiceAudio = new Audio('voices/' + voicePack + '/' + num + '.wav');
-      voiceAudio.volume = voiceBase() * fadeFactor;
+      var gen = shuffleGen;
+      var audio = new Audio('voices/' + voicePack + '/' + num + '.wav');
+      voiceAudio = audio;
+      audio.volume = voiceBase() * fadeFactor;
       var fellBack = false;
-      voiceAudio.addEventListener('error', function () {
-        if (!fellBack) { fellBack = true; speakByTTS(word); }
-      });
-      var pr = voiceAudio.play();
-      if (pr && pr.catch) pr.catch(function () { if (!fellBack) { fellBack = true; speakByTTS(word); } });
+      function fallback(err) {
+        // 止めた・切り替えた後の古い再生の失敗では、端末の読み上げに落とさない
+        if (fellBack) return;
+        if (err && err.name === 'AbortError') return; // pause による中断は失敗ではない
+        if (gen !== shuffleGen || voiceAudio !== audio || !shuffleOn || !running) return;
+        fellBack = true;
+        speakByTTS(word);
+      }
+      audio.addEventListener('error', function () { fallback(null); });
+      var pr = audio.play();
+      if (pr && pr.catch) pr.catch(fallback);
       return;
     }
     speakByTTS(word);
   }
   function speakByTTS(word) {
+    if (!shuffleOn || !running) return; // オフのときは絶対に鳴らさない
     if (!('speechSynthesis' in window)) return;
     try { window.speechSynthesis.cancel(); } catch (e) {}
     var u = new SpeechSynthesisUtterance(word[1]); // 表示は漢字、読み上げはひらがな固定
@@ -219,6 +229,7 @@
     }, wait);
   }
   function stopShuffle() {
+    shuffleGen++;
     if (voiceAudio) { try { voiceAudio.pause(); } catch (e) {} voiceAudio = null; }
     if (shuffleTimer) { clearTimeout(shuffleTimer); clearInterval(shuffleTimer); shuffleTimer = null; }
     try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {}
