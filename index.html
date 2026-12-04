@@ -174,7 +174,7 @@
   // 声の再生は、BGM（自然音）と同じ Web Audio の時計に予約して鳴らす。
   // タイマーで都度鳴らす方式は、画面を消すとブラウザに止められやすいため。
   // BGM と同じ土台に乗せると、画面オフでも声が続く。
-  var voiceGain = null, voiceBuffers = {}, voiceSources = [], voiceNextAt = 0, voiceSchedTimer = null;
+  var voiceGain = null, voiceBuffers = {}, voiceLoopSource = null, voiceLoopStart = 0, voiceTimeline = [], voiceSchedTimer = null, voiceShownText = '';
   function ensureAudio() {
     if (!audioCtx) {
       audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -216,34 +216,64 @@
       speakByTTS(word);
     });
   }
-  function scheduleWordAt(t) {
-    var item = nextShuffleWord();
-    var word = item.pair;
-    var gen = shuffleGen;
-    var num = ('00' + item.file).slice(-3);
-    shuffleWordEl.textContent = word[0];
-    loadVoiceBuffer(num).then(function (buf) {
-      if (gen !== shuffleGen || !running || !shuffleOn) return;
-      if (!buf) { playFileFallback(item, word, gen); return; }
-      var src = audioCtx.createBufferSource();
-      src.buffer = buf;
-      src.connect(voiceGain);
-      src.onended = function () {
-        var i = voiceSources.indexOf(src);
-        if (i !== -1) voiceSources.splice(i, 1);
+  // 声は「約4分ぶんの言葉＋無音」を1本の長い音に組み立ててから流す。
+  // 流しっぱなしの1本の音は BGM と同じ扱いになるので、画面オフでも止められにくい。
+  // （短い音をタイマーでつなぐ方式は、裏に回るとタイマーを止められて声だけ消えた）
+  function buildAndPlayVoiceLoop(gen) {
+    if (!audioCtx) return;
+    var pack = voicePack;
+    var items = [];
+    var total = 0;
+    while (total < 240) {
+      var it = nextShuffleWord();
+      var gap = 8 + Math.random() * 7;
+      items.push({ item: it, at: total });
+      total += gap;
+    }
+    var nums = items.map(function (x) { return ('00' + x.item.file).slice(-3); });
+    Promise.all(nums.map(function (n) { return loadVoiceBuffer(n); })).then(function (bufs) {
+      if (gen !== shuffleGen || !running || !shuffleOn || !audioCtx) return;
+      if (bufs.some(function (b) { return !b; })) {
+        // 読めないファイルがあったら、その言葉だけ従来方式で鳴らして次へ進む
+        playFileFallback(items[0].item, items[0].item.pair, gen);
+        return;
+      }
+      var sr = audioCtx.sampleRate;
+      var len = Math.floor((total + 2) * sr);
+      var mixed = audioCtx.createBuffer(1, len, sr);
+      var out = mixed.getChannelData(0);
+      voiceTimeline = [];
+      items.forEach(function (x, i) {
+        var b = bufs[i];
+        var src = b.getChannelData(0);
+        var off = Math.floor(x.at * sr);
+        for (var j = 0; j < src.length && off + j < len; j++) out[off + j] += src[j];
+        voiceTimeline.push({ at: x.at, text: x.item.pair[0] });
+      });
+      var source = audioCtx.createBufferSource();
+      source.buffer = mixed;
+      source.connect(voiceGain);
+      source.onended = function () {
+        if (voiceLoopSource === source) voiceLoopSource = null;
+        // 4分ぶんが終わったら、次の4分ぶんを組み立てて続ける
+        if (gen === shuffleGen && running && shuffleOn) buildAndPlayVoiceLoop(gen);
       };
-      voiceSources.push(src);
-      try { src.start(Math.max(t, audioCtx.currentTime)); } catch (e) {}
+      voiceLoopSource = source;
+      voiceLoopStart = audioCtx.currentTime;
+      voiceShownText = '';
+      try { source.start(); } catch (e) {}
     });
   }
-  function scheduleVoices() {
-    if (!running || !shuffleOn || !audioCtx) return;
-    if (audioCtx.state === 'suspended') audioCtx.resume();
-    var ahead = audioCtx.currentTime + 1.5;
-    if (voiceNextAt < audioCtx.currentTime) voiceNextAt = audioCtx.currentTime + 0.1;
-    while (voiceNextAt < ahead) {
-      scheduleWordAt(voiceNextAt);
-      voiceNextAt += 8 + Math.random() * 7; // 間隔は 8〜15 秒でゆらぐ
+  function updateVoiceDisplay() {
+    if (!voiceLoopSource || !audioCtx) return;
+    var pos = audioCtx.currentTime - voiceLoopStart;
+    var text = '';
+    for (var i = 0; i < voiceTimeline.length; i++) {
+      if (voiceTimeline[i].at <= pos) text = voiceTimeline[i].text; else break;
+    }
+    if (text && text !== voiceShownText) {
+      voiceShownText = text;
+      shuffleWordEl.textContent = text;
     }
   }
   function speakByTTS(word) {
@@ -264,16 +294,16 @@
   function startShuffle() {
     stopShuffle();
     ensureAudio();
-    voiceNextAt = 0;
-    voiceSchedTimer = setInterval(scheduleVoices, 500);
-    scheduleVoices();
+    var gen = shuffleGen;
+    buildAndPlayVoiceLoop(gen);
+    voiceSchedTimer = setInterval(updateVoiceDisplay, 250);
   }
   function stopShuffle() {
     shuffleGen++;
     if (voiceSchedTimer) { clearInterval(voiceSchedTimer); voiceSchedTimer = null; }
-    voiceSources.forEach(function (src) { try { src.stop(); } catch (e) {} });
-    voiceSources = [];
-    voiceNextAt = 0;
+    if (voiceLoopSource) { try { voiceLoopSource.stop(); } catch (e) {} voiceLoopSource = null; }
+    voiceTimeline = [];
+    voiceShownText = '';
     if (voiceAudio) { try { voiceAudio.pause(); } catch (e) {} voiceAudio = null; }
     try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {}
     shuffleWordEl.textContent = '';
@@ -486,6 +516,13 @@
     endAt = Date.now() + minutes * 60000;
     pokeUI();
     ensureAudio();
+    if ('mediaSession' in navigator) {
+      try {
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: 'ねむる', artist: '睡眠導入アプリ', album: 'Sleep-Support-ASMR'
+        });
+      } catch (e) {}
+    }
     if (soundKind !== 'off') startSound();
     if (shuffleOn) startShuffle();
     breathe();
