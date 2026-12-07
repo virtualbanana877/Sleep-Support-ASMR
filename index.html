@@ -92,6 +92,9 @@
         <button data-sound="rain">雨</button>
         <button data-sound="waves">波</button>
         <button data-sound="wind">風</button>
+        <button data-sound="fire">焚き火</button>
+        <button data-sound="stream">川</button>
+        <button data-sound="brown">ブラウン</button>
       </div>
       <div class="row">
         <label class="vol">自然音 <input type="range" id="natureVol" min="0" max="100" value="50"></label>
@@ -408,12 +411,77 @@
     soundNodes.push(o);
     return o;
   }
+  function makeBrownSource() {
+    // ブラウンノイズ：白いノイズを積み重ねて、低音の強い「ゴー」という音にする
+    var len = audioCtx.sampleRate * 4;
+    var buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+    var d = buf.getChannelData(0);
+    var last = 0;
+    for (var i = 0; i < len; i++) {
+      var w = Math.random() * 2 - 1;
+      last = (last + 0.02 * w) / 1.02;
+      d[i] = last * 3.2;
+    }
+    // ループの継ぎ目が目立たないよう、終わりを頭に混ぜておく
+    var fade = Math.floor(audioCtx.sampleRate * 0.5);
+    for (var j = 0; j < fade; j++) {
+      var a = j / fade;
+      d[j] = d[j] * a + d[len - fade + j] * (1 - a);
+    }
+    var src = audioCtx.createBufferSource();
+    src.buffer = buf; src.loop = true;
+    return src;
+  }
+  function makeFireSource() {
+    // 焚き火：低い土台の音に、パチパチという爆ぜる音を散らした40秒のループを組み立てる
+    var sr = audioCtx.sampleRate;
+    var len = sr * 40;
+    var buf = audioCtx.createBuffer(1, len, sr);
+    var d = buf.getChannelData(0);
+    var last = 0;
+    for (var i = 0; i < len; i++) {
+      var w = Math.random() * 2 - 1;
+      last = (last + 0.02 * w) / 1.02;
+      d[i] = last * 1.1; // 土台は控えめに
+    }
+    function pop(t, amp, dur) {
+      var start = Math.floor(t * sr);
+      var n = Math.floor(dur * sr);
+      for (var k = 0; k < n && start + k < len; k++) {
+        var decay = Math.exp(-k / (n * 0.35));
+        d[start + k] += (Math.random() * 2 - 1) * amp * decay;
+      }
+    }
+    // 小さい爆ぜ音をランダムに（たまに2〜3連発）
+    for (var m = 0; m < 110; m++) {
+      var t = 0.3 + Math.random() * 39.4;
+      var amp = 0.06 + Math.random() * 0.22;
+      pop(t, amp, 0.008 + Math.random() * 0.03);
+      if (Math.random() < 0.3) pop(t + 0.03 + Math.random() * 0.08, amp * 0.7, 0.01 + Math.random() * 0.02);
+    }
+    // ときどき少し大きめの「パチン」
+    for (var q = 0; q < 7; q++) {
+      pop(1 + q * 5.5 + Math.random() * 3, 0.35 + Math.random() * 0.3, 0.015 + Math.random() * 0.025);
+    }
+    var src = audioCtx.createBufferSource();
+    src.buffer = buf; src.loop = true;
+    return src;
+  }
   function buildSound(kind) {
     // 前の音の部品を止めて捨てる
     soundNodes.forEach(function (n) { try { n.stop(); } catch (e) {} try { n.disconnect(); } catch (e) {} });
     soundNodes = [];
     if (kind === 'off') return;
-    var src = makeNoiseSource();
+    if (kind === 'fire') {
+      var fsrc = makeFireSource();
+      var fg = audioCtx.createGain();
+      fg.gain.value = 0.9;
+      fsrc.connect(fg); fg.connect(masterGain);
+      soundNodes.push(fsrc);
+      fsrc.start();
+      return;
+    }
+    var src = (kind === 'brown') ? makeBrownSource() : makeNoiseSource();
     var filter = audioCtx.createBiquadFilter();
     var g = audioCtx.createGain();
     src.connect(filter); filter.connect(g); g.connect(masterGain);
@@ -427,6 +495,15 @@
       g.gain.value = 0.45;
       lfo(0.08, 220, filter.frequency); // 波が寄せて引くように、こもり具合がゆっくり変わる
       lfo(0.08, 0.16, g.gain);
+    } else if (kind === 'stream') {
+      filter.type = 'bandpass'; filter.frequency.value = 950; filter.Q.value = 0.5;
+      g.gain.value = 0.30;
+      lfo(0.9, 160, filter.frequency); // せせらぎの細かいゆらぎ
+      lfo(1.7, 70, filter.frequency);
+      lfo(0.6, 0.04, g.gain);
+    } else if (kind === 'brown') {
+      filter.type = 'lowpass'; filter.frequency.value = 420; filter.Q.value = 0.3;
+      g.gain.value = 0.6; // 揺らぎなしの単調な音（それが狙い）
     } else if (kind === 'wind') {
       filter.type = 'bandpass'; filter.frequency.value = 480; filter.Q.value = 0.8;
       g.gain.value = 0.35;
