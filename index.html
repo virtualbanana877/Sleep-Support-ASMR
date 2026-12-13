@@ -177,7 +177,7 @@
   // 声の再生は、BGM（自然音）と同じ Web Audio の時計に予約して鳴らす。
   // タイマーで都度鳴らす方式は、画面を消すとブラウザに止められやすいため。
   // BGM と同じ土台に乗せると、画面オフでも声が続く。
-  var voiceGain = null, voiceBuffers = {}, voiceLoopSource = null, voiceLoopStart = 0, voiceTimeline = [], voiceSchedTimer = null, voiceShownText = '';
+  var voiceGain = null, voiceBuffers = {}, voiceLoopSource = null, voiceLoopStart = 0, voiceLoopDuration = 0, voiceTimeline = [], voiceSchedTimer = null, voiceShownText = '';
   function ensureAudio() {
     if (!audioCtx) {
       audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -255,13 +255,13 @@
       });
       var source = audioCtx.createBufferSource();
       source.buffer = mixed;
+      // 終わったらJSで組み立て直す方式だと、画面オフでJSが止められたときに
+      // 約4分で声が途切れた。ネイティブのループ再生にすればJSなしで続く
+      // （同じ言葉の並びが4分ごとに繰り返されるが、眠り際にはまず気づかない）
+      source.loop = true;
       source.connect(voiceGain);
-      source.onended = function () {
-        if (voiceLoopSource === source) voiceLoopSource = null;
-        // 4分ぶんが終わったら、次の4分ぶんを組み立てて続ける
-        if (gen === shuffleGen && running && shuffleOn) buildAndPlayVoiceLoop(gen);
-      };
       voiceLoopSource = source;
+      voiceLoopDuration = total + 2;
       voiceLoopStart = audioCtx.currentTime;
       voiceShownText = '';
       try { source.start(); } catch (e) {}
@@ -270,6 +270,7 @@
   function updateVoiceDisplay() {
     if (!voiceLoopSource || !audioCtx) return;
     var pos = audioCtx.currentTime - voiceLoopStart;
+    if (voiceLoopDuration > 0) pos = pos % voiceLoopDuration;
     var text = '';
     for (var i = 0; i < voiceTimeline.length; i++) {
       if (voiceTimeline[i].at <= pos) text = voiceTimeline[i].text; else break;
@@ -433,35 +434,85 @@
     return src;
   }
   function makeFireSource() {
-    // 焚き火：低い土台の音に、パチパチという爆ぜる音を散らした40秒のループを組み立てる
+    // 焚き火：40秒のステレオループを組み立てる。
+    // 土台は静かな低い音＋かすかなシュー音で、ゆっくり強弱がうねる。
+    // 爆ぜ音は「白いノイズの破裂」ではなく、木がはじけるような
+    // 短い響き（ランダムな高さの減衰音＋最初の一瞬のノイズ）にする。
+    // 小さい爆ぜを密に、大きい「パチン」はたまに低いうなり付きで。
+    // 左右に散らすことで、火を囲んでいる感じに近づける。
     var sr = audioCtx.sampleRate;
     var len = sr * 40;
-    var buf = audioCtx.createBuffer(1, len, sr);
-    var d = buf.getChannelData(0);
-    var last = 0;
+    var buf = audioCtx.createBuffer(2, len, sr);
+    var chans = [buf.getChannelData(0), buf.getChannelData(1)];
+
+    // 炎のうねり（ゆっくりした強弱のさまよい）
+    var env = new Float32Array(len);
+    var ev = 1, target = 1, step = 0;
     for (var i = 0; i < len; i++) {
-      var w = Math.random() * 2 - 1;
-      last = (last + 0.02 * w) / 1.02;
-      d[i] = last * 1.1; // 土台は控えめに
+      if (i % 4096 === 0) { target = 0.78 + Math.random() * 0.45; step = (target - ev) / 4096; }
+      ev += step;
+      env[i] = ev;
     }
-    function pop(t, amp, dur) {
-      var start = Math.floor(t * sr);
-      var n = Math.floor(dur * sr);
-      for (var k = 0; k < n && start + k < len; k++) {
-        var decay = Math.exp(-k / (n * 0.35));
-        d[start + k] += (Math.random() * 2 - 1) * amp * decay;
+    // 土台：左右で少し違う低い音＋かすかなシュー音
+    for (var c = 0; c < 2; c++) {
+      var d = chans[c];
+      var last = 0;
+      for (var j = 0; j < len; j++) {
+        var w = Math.random() * 2 - 1;
+        last = (last + 0.02 * w) / 1.02;
+        d[j] = (last * 0.55 + w * 0.010) * env[j];
+      }
+      // ループの継ぎ目を消す
+      var fade = Math.floor(sr * 0.5);
+      for (var k = 0; k < fade; k++) {
+        var a = k / fade;
+        d[k] = d[k] * a + d[len - fade + k] * (1 - a);
       }
     }
-    // 小さい爆ぜ音をランダムに（たまに2〜3連発）
-    for (var m = 0; m < 110; m++) {
-      var t = 0.3 + Math.random() * 39.4;
-      var amp = 0.06 + Math.random() * 0.22;
-      pop(t, amp, 0.008 + Math.random() * 0.03);
-      if (Math.random() < 0.3) pop(t + 0.03 + Math.random() * 0.08, amp * 0.7, 0.01 + Math.random() * 0.02);
+    function pop(t, amp, dur, withThump) {
+      var start = Math.floor(t * sr);
+      var n = Math.max(16, Math.floor(dur * sr));
+      var freq = 700 + Math.random() * 2800; // 木のはじける高さは毎回違う
+      var phase = Math.random() * Math.PI * 2;
+      var pan = Math.random() * 1.6 - 0.8;
+      var gl = Math.cos((pan + 1) * Math.PI / 4);
+      var gr = Math.sin((pan + 1) * Math.PI / 4);
+      for (var m = 0; m < n && start + m < len; m++) {
+        var decay = Math.exp(-m / (n * 0.30));
+        var tone = Math.sin(2 * Math.PI * freq * m / sr + phase);
+        var burst = (m < n * 0.35) ? (Math.random() * 2 - 1) * (1 - m / (n * 0.35)) : 0;
+        var v = amp * decay * (0.62 * tone + 0.38 * burst);
+        chans[0][start + m] += v * gl;
+        chans[1][start + m] += v * gr;
+      }
+      if (withThump) {
+        // 大きい爆ぜには、薪が動くような低いうなりが付く
+        var tf = 80 + Math.random() * 70;
+        var tn = Math.floor(0.14 * sr);
+        for (var q = 0; q < tn && start + q < len; q++) {
+          var td = Math.exp(-q / (tn * 0.35));
+          var tv = amp * 0.55 * td * Math.sin(2 * Math.PI * tf * q / sr);
+          chans[0][start + q] += tv * gl;
+          chans[1][start + q] += tv * gr;
+        }
+      }
     }
-    // ときどき少し大きめの「パチン」
-    for (var q = 0; q < 7; q++) {
-      pop(1 + q * 5.5 + Math.random() * 3, 0.35 + Math.random() * 0.3, 0.015 + Math.random() * 0.025);
+    var t;
+    // 細かい爆ぜ（ジュワジュワの層）を密に
+    for (var a1 = 0; a1 < 320; a1++) {
+      t = 0.3 + Math.random() * 39.4;
+      pop(t, 0.015 + Math.random() * 0.055, 0.004 + Math.random() * 0.012, false);
+    }
+    // 中くらいのパチパチ
+    for (var a2 = 0; a2 < 70; a2++) {
+      t = 0.3 + Math.random() * 39.4;
+      var amp2 = 0.08 + Math.random() * 0.17;
+      pop(t, amp2, 0.010 + Math.random() * 0.030, false);
+      if (Math.random() < 0.3) pop(t + 0.03 + Math.random() * 0.08, amp2 * 0.7, 0.010 + Math.random() * 0.020, false);
+    }
+    // たまに大きい「パチン」
+    for (var a3 = 0; a3 < 8; a3++) {
+      pop(1 + a3 * 5 + Math.random() * 3.5, 0.30 + Math.random() * 0.25, 0.03 + Math.random() * 0.04, true);
     }
     var src = audioCtx.createBufferSource();
     src.buffer = buf; src.loop = true;
