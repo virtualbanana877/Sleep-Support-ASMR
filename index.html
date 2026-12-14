@@ -92,8 +92,8 @@
         <button id="startBtn" class="big">はじめる</button>
         <button data-sound="rain">雨</button>
         <button data-sound="waves">波</button>
-        <button data-sound="fire">焚き火</button>
         <button data-sound="stream">川</button>
+        <button data-sound="fire">焚き火</button>
         <button data-sound="brown">ブラウン</button>
         <button data-sound="off" class="on">音なし</button>
       </div>
@@ -120,7 +120,7 @@
         <button data-min="30">30分</button>
       </div>
       <div id="remain"></div>
-      <div id="credit">音声：VOICEVOX:九州そら（ささやき）</div>
+      <div id="credit"><span id="voiceCredit">音声：VOICEVOX:九州そら（ささやき）</span><span id="soundCredit"></span></div>
     </div>
   </div>
   <div id="goodnight">おやすみ</div>
@@ -174,7 +174,13 @@
   function voiceBase() { return voiceVol / 100; }        // ファイル再生: 50 -> 0.5
   function natureBase() { return 0.28 * (natureVol / 100); } // 自然音マスター: 50 -> 0.14
   var voiceAudio = null;
-  var creditEl = document.getElementById('credit');
+  var creditEl = document.getElementById('voiceCredit');
+  var soundCreditEl = document.getElementById('soundCredit');
+  function updateSoundCredit() {
+    // 録音素材の環境音を選んでいる時だけ、音声クレジットの隣に出す
+    var isFile = ['rain', 'waves', 'stream', 'fire'].indexOf(soundKind) !== -1;
+    soundCreditEl.textContent = isFile ? '　効果音：Springin’ Sound Stock' : '';
+  }
   // 声の再生は、BGM（自然音）と同じ Web Audio の時計に予約して鳴らす。
   // タイマーで都度鳴らす方式は、画面を消すとブラウザに止められやすいため。
   // BGM と同じ土台に乗せると、画面オフでも声が続く。
@@ -663,6 +669,7 @@
       if (sel) sel.classList.add('on');
       soundKind = kind;
       saveSettings();
+      updateSoundCredit();
       if (running) { if (soundKind !== 'off') startSound(); else stopSound(); }
     });
   });
@@ -686,6 +693,7 @@
   loadSettings();
   if (pendingSound) {
     soundKind = pendingSound;
+    updateSoundCredit();
     markOn('#soundRow button', 'data-sound', soundKind);
   }
 
