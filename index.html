@@ -96,6 +96,7 @@
         <button data-sound="fire">焚き火</button>
         <button data-sound="stream">川</button>
         <button data-sound="brown">ブラウン</button>
+        <button data-sound="off" class="on">音なし</button>
       </div>
       <div class="row">
         <label class="vol">自然音 <input type="range" id="natureVol" min="0" max="100" value="50"></label>
@@ -443,86 +444,60 @@
     src.buffer = buf; src.loop = true;
     return src;
   }
-  function makeFireSource() {
-    // 焚き火：40秒のステレオループを組み立てる。
-    // 土台は静かな低い音＋かすかなシュー音で、ゆっくり強弱がうねる。
-    // 爆ぜ音は「白いノイズの破裂」ではなく、木がはじけるような
-    // 短い響き（ランダムな高さの減衰音＋最初の一瞬のノイズ）にする。
-    // 小さい爆ぜを密に、大きい「パチン」はたまに低いうなり付きで。
-    // 左右に散らすことで、火を囲んでいる感じに近づける。
+  var fireClipPromise = null, soundGen = 0;
+  function loadFireClip() {
+    if (!fireClipPromise) {
+      fireClipPromise = fetch('sounds/fire.mp3')
+        .then(function (r) { if (!r.ok) throw new Error('fetch'); return r.arrayBuffer(); })
+        .then(function (ab) { return audioCtx.decodeAudioData(ab); })
+        .catch(function () { fireClipPromise = null; return null; });
+    }
+    return fireClipPromise;
+  }
+  function makeFireLoopSource(clip) {
+    // 素材は約7.6秒で、頭が大きく尾が静かに消える一回きりの形。
+    // そのままループすると強弱が脈打つので、速さ・音量・左右位置を
+    // 少しずつ変えた複製を40秒ぶん重ねて、途切れない火の音に組み立てる。
     var sr = audioCtx.sampleRate;
-    var len = sr * 40;
-    var buf = audioCtx.createBuffer(2, len, sr);
-    var chans = [buf.getChannelData(0), buf.getChannelData(1)];
-
-    // 炎のうねり（ゆっくりした強弱のさまよい）
-    var env = new Float32Array(len);
-    var ev = 1, target = 1, step = 0;
-    for (var i = 0; i < len; i++) {
-      if (i % 4096 === 0) { target = 0.78 + Math.random() * 0.45; step = (target - ev) / 4096; }
-      ev += step;
-      env[i] = ev;
-    }
-    // 土台：左右で少し違う低い音＋かすかなシュー音
-    for (var c = 0; c < 2; c++) {
-      var d = chans[c];
-      var last = 0;
-      for (var j = 0; j < len; j++) {
-        var w = Math.random() * 2 - 1;
-        last = (last + 0.02 * w) / 1.02;
-        d[j] = (last * 0.55 + w * 0.010) * env[j];
-      }
-      // ループの継ぎ目を消す
-      var fade = Math.floor(sr * 0.5);
-      for (var k = 0; k < fade; k++) {
-        var a = k / fade;
-        d[k] = d[k] * a + d[len - fade + k] * (1 - a);
-      }
-    }
-    function pop(t, amp, dur, withThump) {
+    var outLen = sr * 40;
+    var buf = audioCtx.createBuffer(2, outLen, sr);
+    var out = [buf.getChannelData(0), buf.getChannelData(1)];
+    var inL = clip.getChannelData(0);
+    var inR = clip.numberOfChannels > 1 ? clip.getChannelData(1) : inL;
+    var t = 0;
+    while (t < 40) {
+      var rate = 0.94 + Math.random() * 0.12;
+      var gain = 0.25 + Math.random() * 0.20;
+      var pan = Math.random() * 1.2 - 0.6;
+      var gl = gain * Math.cos((pan + 1) * Math.PI / 4);
+      var gr = gain * Math.sin((pan + 1) * Math.PI / 4);
       var start = Math.floor(t * sr);
-      var n = Math.max(16, Math.floor(dur * sr));
-      var freq = 700 + Math.random() * 2800; // 木のはじける高さは毎回違う
-      var phase = Math.random() * Math.PI * 2;
-      var pan = Math.random() * 1.6 - 0.8;
-      var gl = Math.cos((pan + 1) * Math.PI / 4);
-      var gr = Math.sin((pan + 1) * Math.PI / 4);
-      for (var m = 0; m < n && start + m < len; m++) {
-        var decay = Math.exp(-m / (n * 0.30));
-        var tone = Math.sin(2 * Math.PI * freq * m / sr + phase);
-        var burst = (m < n * 0.35) ? (Math.random() * 2 - 1) * (1 - m / (n * 0.35)) : 0;
-        var v = amp * decay * (0.62 * tone + 0.38 * burst);
-        chans[0][start + m] += v * gl;
-        chans[1][start + m] += v * gr;
+      var frames = Math.floor(clip.length / rate);
+      for (var i = 0; i < frames; i++) {
+        var pos = i * rate;
+        var idx = Math.floor(pos);
+        var frac = pos - idx;
+        var l = inL[idx] * (1 - frac) + inL[Math.min(idx + 1, clip.length - 1)] * frac;
+        var r = inR[idx] * (1 - frac) + inR[Math.min(idx + 1, clip.length - 1)] * frac;
+        var o = (start + i) % outLen; // 端を回り込ませてループの継ぎ目を消す
+        out[0][o] += l * gl;
+        out[1][o] += r * gr;
       }
-      if (withThump) {
-        // 大きい爆ぜには、薪が動くような低いうなりが付く
-        var tf = 80 + Math.random() * 70;
-        var tn = Math.floor(0.14 * sr);
-        for (var q = 0; q < tn && start + q < len; q++) {
-          var td = Math.exp(-q / (tn * 0.35));
-          var tv = amp * 0.55 * td * Math.sin(2 * Math.PI * tf * q / sr);
-          chans[0][start + q] += tv * gl;
-          chans[1][start + q] += tv * gr;
-        }
+      t += 1.8 + Math.random() * 2.2;
+    }
+    // 重ねた分だけ大きくなるので、ピークをそろえる
+    var peak = 0;
+    for (var c = 0; c < 2; c++) {
+      for (var j = 0; j < outLen; j++) {
+        var a = Math.abs(out[c][j]);
+        if (a > peak) peak = a;
       }
     }
-    var t;
-    // 細かい爆ぜ（ジュワジュワの層）を密に
-    for (var a1 = 0; a1 < 320; a1++) {
-      t = 0.3 + Math.random() * 39.4;
-      pop(t, 0.015 + Math.random() * 0.055, 0.004 + Math.random() * 0.012, false);
-    }
-    // 中くらいのパチパチ
-    for (var a2 = 0; a2 < 70; a2++) {
-      t = 0.3 + Math.random() * 39.4;
-      var amp2 = 0.08 + Math.random() * 0.17;
-      pop(t, amp2, 0.010 + Math.random() * 0.030, false);
-      if (Math.random() < 0.3) pop(t + 0.03 + Math.random() * 0.08, amp2 * 0.7, 0.010 + Math.random() * 0.020, false);
-    }
-    // たまに大きい「パチン」
-    for (var a3 = 0; a3 < 8; a3++) {
-      pop(1 + a3 * 5 + Math.random() * 3.5, 0.30 + Math.random() * 0.25, 0.03 + Math.random() * 0.04, true);
+    if (peak > 0.85) {
+      var scale = 0.85 / peak;
+      for (var c2 = 0; c2 < 2; c2++) {
+        for (var k = 0; k < outLen; k++) out[c2][k] *= scale;
+      }
     }
     var src = audioCtx.createBufferSource();
     src.buffer = buf; src.loop = true;
@@ -532,16 +507,21 @@
     // 前の音の部品を止めて捨てる
     soundNodes.forEach(function (n) { try { n.stop(); } catch (e) {} try { n.disconnect(); } catch (e) {} });
     soundNodes = [];
+    var gen = ++soundGen;
     if (kind === 'off') return;
     if (kind === 'fire') {
-      var fsrc = makeFireSource();
-      var fg = audioCtx.createGain();
-      fg.gain.value = 0.9;
-      fsrc.connect(fg); fg.connect(masterGain);
-      soundNodes.push(fsrc);
-      fsrc.start();
+      loadFireClip().then(function (clip) {
+        if (!clip || gen !== soundGen || soundKind !== 'fire') return;
+        var fsrc = makeFireLoopSource(clip);
+        var fg = audioCtx.createGain();
+        fg.gain.value = 0.7;
+        fsrc.connect(fg); fg.connect(masterGain);
+        soundNodes.push(fsrc);
+        fsrc.start();
+      });
       return;
     }
+    if (['rain', 'waves', 'wind', 'stream', 'brown'].indexOf(kind) === -1) return; // 廃止した音が設定に残っていても鳴らさない
     var src = (kind === 'brown') ? makeBrownSource() : makeNoiseSource();
     var filter = audioCtx.createBiquadFilter();
     var g = audioCtx.createGain();
@@ -674,9 +654,10 @@
   document.querySelectorAll('#soundRow button[data-sound]').forEach(function (b) {
     b.addEventListener('click', function () {
       var kind = b.getAttribute('data-sound');
-      if (soundKind === kind) kind = 'off'; // 同じ音をもう一度押すと音なし
+      if (kind !== 'off' && soundKind === kind) kind = 'off'; // 同じ音をもう一度押すと音なし
       document.querySelectorAll('#soundRow button[data-sound]').forEach(function (x) { x.classList.remove('on'); });
-      if (kind !== 'off') b.classList.add('on');
+      var sel = document.querySelector('#soundRow button[data-sound="' + kind + '"]');
+      if (sel) sel.classList.add('on');
       soundKind = kind;
       saveSettings();
       if (running) { if (soundKind !== 'off') startSound(); else stopSound(); }

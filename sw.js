@@ -2,7 +2,7 @@
 // アプリ本体（index.html と画像類）は最初に保存しておく。
 // 音声ファイル（voices/*.wav、918個・約36MB）は、再生されたものだけ
 // 使うたびに保存する（初回から全部は保存しない）。
-var CACHE = 'nemuru-v2'; // 音声や本体を差し替えたら、この番号を上げること（古いキャッシュが消える）
+var CACHE = 'nemuru-v3'; // 音声や本体を差し替えたら、この番号を上げること（古いキャッシュが消える）
 var SHELL = [
   './',
   'index.html',
@@ -10,7 +10,8 @@ var SHELL = [
   'icon-192.png',
   'icon-512.png',
   'apple-touch-icon.png',
-  'ogp.png'
+  'ogp.png',
+  'sounds/fire.mp3'
 ];
 
 self.addEventListener('install', function (e) {
