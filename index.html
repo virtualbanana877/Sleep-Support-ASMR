@@ -64,6 +64,7 @@
     padding: 7px 13px; font-size: 13px; cursor: pointer;
   }
   button.on { background: #3d3464; border-color: #6b5f94; }
+  button:disabled { opacity: 0.4; }
   button.big { padding: 8px 18px; font-size: 13px; }
   .vol { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #8f86ad; }
   .vol input[type="range"] { width: 170px; accent-color: #6b5f94; }
@@ -312,8 +313,16 @@
     try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {}
     shuffleWordEl.textContent = '';
   }
+  // 声は4分ぶんを組み立てて流しているので、再生中に声を変えても
+  // すぐには反映されない。紛らわしくないよう、シャッフル再生中は
+  // 声のボタンを押せなくする（止めればまた選べる）。
+  function updateVoiceButtonsState() {
+    var locked = running && shuffleOn;
+    document.querySelectorAll('#voiceRow button').forEach(function (b) { b.disabled = locked; });
+  }
   document.querySelectorAll('#voiceRow button').forEach(function (b) {
     b.addEventListener('click', function () {
+      if (running && shuffleOn) return;
       document.querySelectorAll('#voiceRow button').forEach(function (x) { x.classList.remove('on'); });
       b.classList.add('on');
       voicePack = b.getAttribute('data-voice');
@@ -329,6 +338,7 @@
     saveSettings();
     if (shuffleOn) { if (running) startShuffle(); }
     else stopShuffle();
+    updateVoiceButtonsState();
   });
 
   // 設定の保存：声・タイマー・自然音・シャッフルを覚えて、次回は「はじめる」だけにする
@@ -619,6 +629,7 @@
     clearTimeout(breathTimer); clearInterval(countTimer);
     stopShuffle();
     stopSound();
+    updateVoiceButtonsState();
     main.classList.add('hidden');
     goodnight.classList.add('show');
     document.documentElement.style.setProperty('--dim', '0.25');
@@ -636,6 +647,7 @@
       phase.textContent = 'はじめるを押してね';
       remainEl.textContent = '';
       document.documentElement.style.setProperty('--dim', '1');
+      updateVoiceButtonsState();
       return;
     }
     running = true;
@@ -656,6 +668,7 @@
     breathe();
     tick();
     countTimer = setInterval(tick, 10000);
+    updateVoiceButtonsState();
   });
 
   document.querySelectorAll('#soundRow button[data-sound]').forEach(function (b) {
