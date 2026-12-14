@@ -92,7 +92,6 @@
         <button id="startBtn" class="big">はじめる</button>
         <button data-sound="rain">雨</button>
         <button data-sound="waves">波</button>
-        <button data-sound="wind">風</button>
         <button data-sound="fire">焚き火</button>
         <button data-sound="stream">川</button>
         <button data-sound="brown">ブラウン</button>
@@ -444,15 +443,39 @@
     src.buffer = buf; src.loop = true;
     return src;
   }
-  var fireClipPromise = null, soundGen = 0;
-  function loadFireClip() {
-    if (!fireClipPromise) {
-      fireClipPromise = fetch('sounds/fire.mp3')
+  var soundClipPromises = {}, soundGen = 0;
+  var SOUND_FILES = { fire: 'sounds/fire.mp3', rain: 'sounds/rain.mp3', waves: 'sounds/waves.mp3', stream: 'sounds/stream.mp3' };
+  var SOUND_GAINS = { fire: 0.7, rain: 1.9, waves: 0.5, stream: 1.0 }; // 素材ごとの音量差をそろえる
+  function loadSoundClip(kind) {
+    if (!soundClipPromises[kind]) {
+      soundClipPromises[kind] = fetch(SOUND_FILES[kind])
         .then(function (r) { if (!r.ok) throw new Error('fetch'); return r.arrayBuffer(); })
         .then(function (ab) { return audioCtx.decodeAudioData(ab); })
-        .catch(function () { fireClipPromise = null; return null; });
+        .catch(function () { soundClipPromises[kind] = null; return null; });
     }
-    return fireClipPromise;
+    return soundClipPromises[kind];
+  }
+  function makeCrossfadeLoopSource(clip, fadeSec) {
+    // 録音の頭と尾を重ねて溶かし、継ぎ目のないループにする
+    var sr = audioCtx.sampleRate;
+    var fade = Math.min(Math.floor(fadeSec * sr), Math.floor(clip.length / 3));
+    var outLen = clip.length - fade;
+    var buf = audioCtx.createBuffer(2, outLen, sr);
+    for (var c = 0; c < 2; c++) {
+      var src = clip.getChannelData(Math.min(c, clip.numberOfChannels - 1));
+      var out = buf.getChannelData(c);
+      for (var i = 0; i < outLen; i++) {
+        if (i < fade) {
+          var a = i / fade;
+          out[i] = src[i] * a + src[i + outLen] * (1 - a);
+        } else {
+          out[i] = src[i];
+        }
+      }
+    }
+    var source = audioCtx.createBufferSource();
+    source.buffer = buf; source.loop = true;
+    return source;
   }
   function makeFireLoopSource(clip) {
     // 素材は約7.6秒で、頭が大きく尾が静かに消える一回きりの形。
@@ -509,48 +532,28 @@
     soundNodes = [];
     var gen = ++soundGen;
     if (kind === 'off') return;
-    if (kind === 'fire') {
-      loadFireClip().then(function (clip) {
-        if (!clip || gen !== soundGen || soundKind !== 'fire') return;
-        var fsrc = makeFireLoopSource(clip);
+    if (SOUND_FILES[kind]) {
+      loadSoundClip(kind).then(function (clip) {
+        if (!clip || gen !== soundGen || soundKind !== kind) return;
+        // 焚き火だけは一回きりの形なので重ねて組み立て、他は継ぎ目を溶かしてループ
+        var fsrc = (kind === 'fire') ? makeFireLoopSource(clip) : makeCrossfadeLoopSource(clip, 2);
         var fg = audioCtx.createGain();
-        fg.gain.value = 0.7;
+        fg.gain.value = SOUND_GAINS[kind] || 1;
         fsrc.connect(fg); fg.connect(masterGain);
         soundNodes.push(fsrc);
         fsrc.start();
       });
       return;
     }
-    if (['rain', 'waves', 'wind', 'stream', 'brown'].indexOf(kind) === -1) return; // 廃止した音が設定に残っていても鳴らさない
+    if (kind !== 'brown') return; // 廃止した音が設定に残っていても鳴らさない
     var src = (kind === 'brown') ? makeBrownSource() : makeNoiseSource();
     var filter = audioCtx.createBiquadFilter();
     var g = audioCtx.createGain();
     src.connect(filter); filter.connect(g); g.connect(masterGain);
     soundNodes.push(src);
-    if (kind === 'rain') {
-      filter.type = 'lowpass'; filter.frequency.value = 1300; filter.Q.value = 0.4;
-      g.gain.value = 0.5;
-      lfo(0.13, 0.06, g.gain); // 音量がほんの少しうねる
-    } else if (kind === 'waves') {
-      filter.type = 'lowpass'; filter.frequency.value = 600; filter.Q.value = 0.6;
-      g.gain.value = 0.45;
-      lfo(0.08, 220, filter.frequency); // 波が寄せて引くように、こもり具合がゆっくり変わる
-      lfo(0.08, 0.16, g.gain);
-    } else if (kind === 'stream') {
-      filter.type = 'bandpass'; filter.frequency.value = 950; filter.Q.value = 0.5;
-      g.gain.value = 0.30;
-      lfo(0.9, 160, filter.frequency); // せせらぎの細かいゆらぎ
-      lfo(1.7, 70, filter.frequency);
-      lfo(0.6, 0.04, g.gain);
-    } else if (kind === 'brown') {
-      filter.type = 'lowpass'; filter.frequency.value = 420; filter.Q.value = 0.3;
-      g.gain.value = 0.6; // 揺らぎなしの単調な音（それが狙い）
-    } else if (kind === 'wind') {
-      filter.type = 'bandpass'; filter.frequency.value = 480; filter.Q.value = 0.8;
-      g.gain.value = 0.35;
-      lfo(0.05, 180, filter.frequency); // 風の通り抜ける高さがゆっくり変わる
-      lfo(0.07, 0.08, g.gain);
-    }
+    // 残る合成音はブラウンだけ（単調な低い音は合成が本物）
+    filter.type = 'lowpass'; filter.frequency.value = 420; filter.Q.value = 0.3;
+    g.gain.value = 0.6; // 揺らぎなしの単調な音（それが狙い）
     src.start();
   }
   function startSound() {
